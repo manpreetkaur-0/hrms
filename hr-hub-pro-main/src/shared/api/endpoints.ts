@@ -86,8 +86,12 @@ export const API_ENDPOINTS = {
   // Payroll
   PAYROLL: {
     RUN: '/payroll/run',
+    LOCK: '/payroll/lock',
+    UNLOCK: '/payroll/unlock',
+    AUDIT_LOGS: '/payroll/audit-logs',
     STATUS: '/payroll/status',
     SUMMARY: '/payroll/summary',
+    PERIOD_DETAILS: '/payroll/period-details',
     ME: '/payroll/me',
     LIST: '/payroll',
     TEAM: '/payroll/team',
@@ -100,6 +104,11 @@ export const API_ENDPOINTS = {
     HR: '/dashboard/hr',
     ADMIN: '/dashboard/admin',
     SUPER_ADMIN: '/dashboard/super-admin',
+    DEPARTMENTS: '/dashboard/departments',
+    ACTIVITIES: '/dashboard/activities',
+    APPROVAL_QUEUE: '/dashboard/approval-queue',
+    ATTENDANCE_TREND: '/dashboard/attendance-trend',
+    LEAVE_UTILIZATION: '/dashboard/leave-utilization',
   },
 
   // Reports
@@ -122,6 +131,10 @@ export const API_ENDPOINTS = {
     SEND: '/invitations/send',
     ACCEPT: '/invitations/accept',
     LIST: '/invitations',
+    RESEND: (id: string) => `/invitations/${id}/resend`,
+    REVOKE: (id: string) => `/invitations/${id}`,
+    BY_TOKEN: (token: string) => `/invitations/token/${token}`,
+    STATS: '/invitations/stats',
   },
 
   // Health
