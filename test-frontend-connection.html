@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frontend-Backend Connection Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+        button { padding: 10px 20px; margin: 10px 0; }
+        #result { margin-top: 20px; padding: 20px; border: 1px solid #ccc; }
+    </style>
+</head>
+<body>
+    <h1>🔗 Frontend-Backend Connection Test</h1>
+    
+    <div>
+        <h3>Test Configuration:</h3>
+        <p><strong>Backend URL:</strong> http://localhost:3001</p>
+        <p><strong>Frontend URL:</strong> http://localhost:8082</p>
+        <p><strong>Test Credentials:</strong> admin@example.com / password123</p>
+    </div>
+
+    <button onclick="testConnection()">🧪 Test Connection</button>
+    <button onclick="testLogin()">🔐 Test Login</button>
+    <button onclick="testProtectedEndpoint()">🛡️ Test Protected Endpoint</button>
+
+    <div id="result"></div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3001';
+        let authToken = null;
+
+        function log(message, type = 'info') {
+            const result = document.getElementById('result');
+            const className = type === 'success' ? 'success' : type === 'error' ? 'error' : 'info';
+            result.innerHTML += `<div class="${className}">${message}</div>`;
+        }
+
+        function clearLog() {
+            document.getElementById('result').innerHTML = '';
+        }
+
+        async function testConnection() {
+            clearLog();
+            log('🔍 Testing backend connection...');
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/docs-json`);
+                if (response.ok) {
+                    const data = await response.json();
+                    log('✅ Backend is accessible!', 'success');
+                    log(`📚 API Title: ${data.info.title}`, 'info');
+                    log(`🔢 API Version: ${data.info.version}`, 'info');
+                } else {
+                    log(`❌ Backend responded with status: ${response.status}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ Connection failed: ${error.message}`, 'error');
+            }
+        }
+
+        async function testLogin() {
+            clearLog();
+            log('🔐 Testing login...');
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/auth/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        email: 'admin@example.com',
+                        password: 'password123'
+                    })
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    authToken = data.accessToken;
+                    log('✅ Login successful!', 'success');
+                    log(`🔑 JWT Token received (${authToken.length} characters)`, 'success');
+                    log('💾 Token stored for protected endpoint test', 'info');
+                } else {
+                    const errorData = await response.json();
+                    log(`❌ Login failed: ${errorData.message || response.statusText}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ Login request failed: ${error.message}`, 'error');
+                if (error.message.includes('CORS')) {
+                    log('🔧 CORS Error: Check backend CORS configuration', 'error');
+                }
+            }
+        }
+
+        async function testProtectedEndpoint() {
+            clearLog();
+            
+            if (!authToken) {
+                log('⚠️ No auth token available. Please test login first.', 'error');
+                return;
+            }
+
+            log('🛡️ Testing protected endpoint...');
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/auth/me`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${authToken}`,
+                        'Content-Type': 'application/json',
+                    }
+                });
+
+                if (response.ok) {
+                    const userData = await response.json();
+                    log('✅ Protected endpoint accessible!', 'success');
+                    log(`👤 User: ${userData.email}`, 'info');
+                    log(`🏷️ Role: ${userData.role}`, 'info');
+                    log(`🏢 Organization: ${userData.organizationId ? 'Present' : 'None'}`, 'info');
+                } else {
+                    log(`❌ Protected endpoint failed: ${response.status} ${response.statusText}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ Protected endpoint request failed: ${error.message}`, 'error');
+            }
+        }
+
+        // Auto-test connection on page load
+        window.onload = function() {
+            log('🚀 Frontend-Backend Connection Tester Ready!', 'success');
+            log('Click the buttons above to test different aspects of the connection.', 'info');
+        };
+    </script>
+</body>
+</html>

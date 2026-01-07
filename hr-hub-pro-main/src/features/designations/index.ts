@@ -1,0 +1,1 @@
+export { DesignationsPage } from './pages/DesignationsPage';
