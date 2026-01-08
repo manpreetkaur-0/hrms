@@ -6,7 +6,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/app/providers/AuthProvider";
 import { ProtectedRoute } from "@/app/guards/ProtectedRoute";
 import { MainLayout } from "@/layouts/MainLayout";
-import { LoginPage, ForgotPasswordPage } from "@/features/auth";
+import { LoginPage, ForgotPasswordPage, AcceptInvitationPage } from "@/features/auth";
 import { DashboardPage } from "@/features/dashboard";
 import { AttendancePage } from "@/features/attendance";
 import { LeavesPage } from "@/features/leaves";
@@ -32,6 +32,7 @@ const App = () => (
             {/* Auth Routes */}
             <Route path="/auth/login" element={<LoginPage />} />
             <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/auth/accept-invitation" element={<AcceptInvitationPage />} />
             
             {/* Protected Routes */}
             <Route path="/" element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>

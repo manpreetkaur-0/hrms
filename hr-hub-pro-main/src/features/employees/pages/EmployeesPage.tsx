@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { PageHeader, StatCard } from '@/shared/components';
-import { Users, Search, Filter, Plus, MoreHorizontal, Edit, Trash2, UserPlus, Download, Eye } from 'lucide-react';
+import { Users, Search, Filter, Plus, MoreHorizontal, Edit, Trash2, UserPlus, Download, Eye, CheckCircle, XCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,12 +26,13 @@ interface Employee {
   departmentId: string;
   designation: string;
   designationId: string;
-  status: 'Active' | 'Inactive' | 'On Leave';
+  status: 'Active' | 'Inactive';
   joinDate: string;
   salary: number;
   role: UserRole;
   managerId?: string;
   managerName?: string;
+  isActive: boolean;
 }
 
 interface Department {
@@ -46,6 +47,7 @@ interface Designation {
 }
 
 export const EmployeesPage: React.FC = () => {
+  console.log('EmployeesPage component loaded');
   const { toast } = useToast();
   const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
@@ -56,7 +58,9 @@ export const EmployeesPage: React.FC = () => {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [designations, setDesignations] = useState<Designation[]>([]);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isRoleChangeDialogOpen, setIsRoleChangeDialogOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
+  const [changingRoleEmployee, setChangingRoleEmployee] = useState<Employee | null>(null);
   
   const [formData, setFormData] = useState({
     name: '',
@@ -69,11 +73,17 @@ export const EmployeesPage: React.FC = () => {
     managerId: '',
   });
 
-  const statuses: Employee['status'][] = ['Active', 'Inactive', 'On Leave'];
+  const [roleChangeData, setRoleChangeData] = useState({
+    newRole: UserRole.EMPLOYEE,
+  });
+
+  const statuses: Employee['status'][] = ['Active', 'Inactive'];
   const roles = [
     { value: UserRole.EMPLOYEE, label: 'Employee' },
     { value: UserRole.MANAGER, label: 'Manager' },
+    { value: UserRole.HR, label: 'HR' },
     { value: UserRole.ADMIN, label: 'Admin' },
+    // Note: SUPER_ADMIN role cannot be assigned by regular admins
   ];
 
   useEffect(() => {
@@ -86,129 +96,76 @@ export const EmployeesPage: React.FC = () => {
   }, [searchParams]);
 
   const loadData = async () => {
+    console.log('Loading employee data...');
     try {
       setLoading(true);
       
-      // Load employees
-      const employeesResponse = await api.get(API_ENDPOINTS.EMPLOYEES.LIST);
-      if (employeesResponse.data) {
-        setEmployees(employeesResponse.data);
+      // Load real data from APIs
+      try {
+        const employeesResponse = await api.get(API_ENDPOINTS.EMPLOYEES.LIST);
+        if (employeesResponse.data && Array.isArray(employeesResponse.data)) {
+          const mappedEmployees = employeesResponse.data.map(emp => ({
+            id: emp.id,
+            name: emp.fullName,
+            email: emp.userId, // This might need to be fetched from user table
+            phone: emp.phone || 'N/A',
+            department: emp.department?.name || 'N/A',
+            departmentId: emp.departmentId,
+            designation: emp.designation?.title || 'N/A',
+            designationId: emp.designationId,
+            status: emp.isActive !== false ? 'Active' : 'Inactive',
+            joinDate: emp.createdAt,
+            salary: emp.salary || 0,
+            role: emp.role || UserRole.EMPLOYEE,
+            managerId: emp.managerId,
+            managerName: emp.manager?.fullName || '',
+            isActive: emp.isActive !== false
+          }));
+          setEmployees(mappedEmployees);
+          console.log('Loaded employees:', mappedEmployees.length);
+        }
+      } catch (error) {
+        console.error('Failed to load employees:', error);
+        toast({
+          title: "Error",
+          description: "Failed to load employees from server.",
+          variant: "destructive",
+        });
       }
 
-      // Load departments
-      const departmentsResponse = await api.get(API_ENDPOINTS.DEPARTMENTS.LIST);
-      if (departmentsResponse.data) {
-        setDepartments(departmentsResponse.data);
+      try {
+        const departmentsResponse = await api.get(API_ENDPOINTS.DEPARTMENTS.LIST);
+        if (departmentsResponse.data && Array.isArray(departmentsResponse.data)) {
+          const mappedDepartments = departmentsResponse.data.map(dept => ({
+            id: dept.id,
+            name: dept.name
+          }));
+          setDepartments(mappedDepartments);
+          console.log('Loaded departments:', mappedDepartments.length);
+        }
+      } catch (error) {
+        console.error('Failed to load departments:', error);
       }
 
-      // Load designations
-      const designationsResponse = await api.get(API_ENDPOINTS.DESIGNATIONS.LIST);
-      if (designationsResponse.data) {
-        setDesignations(designationsResponse.data);
+      try {
+        const designationsResponse = await api.get(API_ENDPOINTS.DESIGNATIONS.LIST);
+        if (designationsResponse.data && Array.isArray(designationsResponse.data)) {
+          const mappedDesignations = designationsResponse.data.map(designation => ({
+            id: designation.id,
+            title: designation.title,
+            departmentId: designation.departmentId || '' // This might need to be handled differently
+          }));
+          setDesignations(mappedDesignations);
+          console.log('Loaded designations:', mappedDesignations.length);
+        }
+      } catch (error) {
+        console.error('Failed to load designations:', error);
       }
 
     } catch (error) {
       console.error('Failed to load data:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load employees. Using sample data.",
-        variant: "destructive",
-      });
-      
-      // Fallback sample data
-      setEmployees([
-        { 
-          id: '1', 
-          name: 'John Doe', 
-          email: 'john@company.com', 
-          phone: '+1-555-0101',
-          department: 'Engineering', 
-          departmentId: '1',
-          designation: 'Sr. Developer', 
-          designationId: '1',
-          status: 'Active', 
-          joinDate: '2024-01-15',
-          salary: 95000,
-          role: UserRole.EMPLOYEE,
-          managerName: 'Tech Lead'
-        },
-        { 
-          id: '2', 
-          name: 'Jane Smith', 
-          email: 'jane@company.com', 
-          phone: '+1-555-0102',
-          department: 'Design', 
-          departmentId: '2',
-          designation: 'UI Designer', 
-          designationId: '2',
-          status: 'Active', 
-          joinDate: '2024-02-20',
-          salary: 75000,
-          role: UserRole.EMPLOYEE,
-        },
-        { 
-          id: '3', 
-          name: 'Mike Wilson', 
-          email: 'mike@company.com', 
-          phone: '+1-555-0103',
-          department: 'QA', 
-          departmentId: '3',
-          designation: 'QA Lead', 
-          designationId: '3',
-          status: 'On Leave', 
-          joinDate: '2023-11-10',
-          salary: 85000,
-          role: UserRole.MANAGER,
-        },
-        { 
-          id: '4', 
-          name: 'Sarah Johnson', 
-          email: 'sarah@company.com', 
-          phone: '+1-555-0104',
-          department: 'Product', 
-          departmentId: '4',
-          designation: 'Product Manager', 
-          designationId: '4',
-          status: 'Active', 
-          joinDate: '2024-03-05',
-          salary: 110000,
-          role: UserRole.MANAGER,
-        },
-        { 
-          id: '5', 
-          name: 'Alex Chen', 
-          email: 'alex@company.com', 
-          phone: '+1-555-0105',
-          department: 'Engineering', 
-          departmentId: '1',
-          designation: 'Developer', 
-          designationId: '5',
-          status: 'Active', 
-          joinDate: '2024-12-01',
-          salary: 70000,
-          role: UserRole.EMPLOYEE,
-          managerId: '1',
-          managerName: 'John Doe'
-        },
-      ]);
-      
-      setDepartments([
-        { id: '1', name: 'Engineering' },
-        { id: '2', name: 'Design' },
-        { id: '3', name: 'QA' },
-        { id: '4', name: 'Product' },
-        { id: '5', name: 'Sales' },
-        { id: '6', name: 'Marketing' },
-      ]);
-      
-      setDesignations([
-        { id: '1', title: 'Sr. Developer', departmentId: '1' },
-        { id: '2', title: 'UI Designer', departmentId: '2' },
-        { id: '3', title: 'QA Lead', departmentId: '3' },
-        { id: '4', title: 'Product Manager', departmentId: '4' },
-        { id: '5', title: 'Developer', departmentId: '1' },
-      ]);
     } finally {
+      console.log('Employee data loaded, setting loading to false');
       setLoading(false);
     }
   };
@@ -238,10 +195,10 @@ export const EmployeesPage: React.FC = () => {
       setFormData({ name: '', email: '', phone: '', departmentId: '', designationId: '', salary: 0, role: UserRole.EMPLOYEE, managerId: '' });
       loadData();
       
-    } catch (error) {
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: "Failed to save employee.",
+        description: error.response?.data?.message || "Failed to save employee.",
         variant: "destructive",
       });
     }
@@ -262,23 +219,60 @@ export const EmployeesPage: React.FC = () => {
     setIsAddDialogOpen(true);
   };
 
-  const handleDelete = async (employeeId: string) => {
-    if (!confirm('Are you sure you want to delete this employee?')) return;
-    
+  const handleActivateDeactivate = async (employeeId: string, newStatus: boolean) => {
     try {
-      await api.delete(API_ENDPOINTS.EMPLOYEES.BY_ID(employeeId));
+      // Call the real API
+      await api.patch(API_ENDPOINTS.EMPLOYEES.UPDATE_STATUS(employeeId), { isActive: newStatus });
+      
+      setEmployees(prev => prev.map(emp => 
+        emp.id === employeeId 
+          ? { ...emp, isActive: newStatus, status: newStatus ? 'Active' : 'Inactive' }
+          : emp
+      ));
+      
       toast({
         title: "Success",
-        description: "Employee deleted successfully.",
+        description: `Employee ${newStatus ? 'activated' : 'deactivated'} successfully.`,
       });
-      loadData();
-    } catch (error) {
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: "Failed to delete employee.",
+        description: error.response?.data?.message || `Failed to ${newStatus ? 'activate' : 'deactivate'} employee.`,
         variant: "destructive",
       });
     }
+  };
+
+  const handleRoleChange = async (employeeId: string, newRole: UserRole) => {
+    try {
+      // Call the real API
+      await api.patch(API_ENDPOINTS.EMPLOYEES.UPDATE_ROLE(employeeId), { role: newRole });
+      
+      setEmployees(prev => prev.map(emp => 
+        emp.id === employeeId ? { ...emp, role: newRole } : emp
+      ));
+      
+      toast({
+        title: "Success",
+        description: "Employee role updated successfully.",
+      });
+      
+      setIsRoleChangeDialogOpen(false);
+      setChangingRoleEmployee(null);
+      setRoleChangeData({ newRole: UserRole.EMPLOYEE });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.response?.data?.message || "Failed to update employee role.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleOpenRoleChange = (employee: Employee) => {
+    setChangingRoleEmployee(employee);
+    setRoleChangeData({ newRole: employee.role });
+    setIsRoleChangeDialogOpen(true);
   };
 
   const handleExportEmployees = async () => {
@@ -323,16 +317,18 @@ export const EmployeesPage: React.FC = () => {
   const availableManagers = employees.filter(emp => emp.role === UserRole.MANAGER || emp.role === UserRole.ADMIN);
 
   const totalEmployees = employees.length;
+  const activeEmployees = employees.filter(emp => emp.isActive).length;
+  const inactiveEmployees = employees.filter(emp => !emp.isActive).length;
   const newHires = employees.filter(emp => {
     const joinDate = new Date(emp.joinDate);
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     return joinDate >= thirtyDaysAgo;
   }).length;
-  const onLeave = employees.filter(emp => emp.status === 'On Leave').length;
   const activeDepartments = new Set(employees.map(emp => emp.department)).size;
 
   if (loading) {
+    console.log('Showing loading state');
     return (
       <div className="animate-fade-in flex items-center justify-center h-64">
         <div className="text-center">
@@ -342,6 +338,8 @@ export const EmployeesPage: React.FC = () => {
       </div>
     );
   }
+
+  console.log('Rendering main employees page, employees count:', employees.length);
 
   return (
     <RoleGuard allowedRoles={[UserRole.HR, UserRole.MANAGER, UserRole.ADMIN, UserRole.SUPER_ADMIN]}>
@@ -492,11 +490,78 @@ export const EmployeesPage: React.FC = () => {
           </div>
         </PageHeader>
 
+        {/* Role Change Dialog */}
+        <Dialog open={isRoleChangeDialogOpen} onOpenChange={setIsRoleChangeDialogOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Change Employee Role</DialogTitle>
+            </DialogHeader>
+            {changingRoleEmployee && (
+              <div className="space-y-4">
+                <div className="p-4 bg-muted rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-10 w-10">
+                      <AvatarFallback className="bg-primary/10 text-primary">
+                        {changingRoleEmployee.name.split(' ').map(n => n[0]).join('')}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p className="font-medium">{changingRoleEmployee.name}</p>
+                      <p className="text-sm text-muted-foreground">{changingRoleEmployee.email}</p>
+                      <p className="text-xs text-muted-foreground">Current Role: {changingRoleEmployee.role}</p>
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="newRole">New Role</Label>
+                  <Select 
+                    value={roleChangeData.newRole} 
+                    onValueChange={(value: UserRole) => setRoleChangeData({ newRole: value })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select new role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {roles.map((role) => (
+                        <SelectItem key={role.value} value={role.value}>
+                          {role.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Note: SUPER_ADMIN role can only be assigned by Super Admins
+                  </p>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={() => {
+                      setIsRoleChangeDialogOpen(false);
+                      setChangingRoleEmployee(null);
+                      setRoleChangeData({ newRole: UserRole.EMPLOYEE });
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    onClick={() => handleRoleChange(changingRoleEmployee.id, roleChangeData.newRole)}
+                    disabled={roleChangeData.newRole === changingRoleEmployee.role}
+                  >
+                    Update Role
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <StatCard title="Total Employees" value={totalEmployees.toString()} subtitle="Active workforce" icon={Users} variant="primary" />
-          <StatCard title="New Hires" value={newHires.toString()} subtitle="Last 30 days" icon={UserPlus} variant="success" />
-          <StatCard title="On Leave" value={onLeave.toString()} subtitle="Currently" icon={Users} variant="warning" />
-          <StatCard title="Departments" value={activeDepartments.toString()} subtitle="Active" icon={Users} variant="info" />
+          <StatCard title="Total Employees" value={totalEmployees.toString()} subtitle="All employees" icon={Users} variant="primary" />
+          <StatCard title="Active" value={activeEmployees.toString()} subtitle="Currently active" icon={UserPlus} variant="success" />
+          <StatCard title="Inactive" value={inactiveEmployees.toString()} subtitle="Deactivated" icon={Users} variant="warning" />
+          <StatCard title="New Hires" value={newHires.toString()} subtitle="Last 30 days" icon={Users} variant="info" />
         </div>
 
         <Card>
@@ -582,8 +647,7 @@ export const EmployeesPage: React.FC = () => {
                       </td>
                       <td className="py-3 px-4">
                         <Badge variant={
-                          emp.status === 'Active' ? 'default' : 
-                          emp.status === 'On Leave' ? 'secondary' : 'destructive'
+                          emp.status === 'Active' ? 'default' : 'destructive'
                         }>
                           {emp.status}
                         </Badge>
@@ -599,18 +663,32 @@ export const EmployeesPage: React.FC = () => {
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => handleEdit(emp)}>
                               <Edit className="h-4 w-4 mr-2" />
-                              Edit
+                              Edit Employee
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => console.log('View profile:', emp.id)}>
                               <Eye className="h-4 w-4 mr-2" />
                               View Profile
                             </DropdownMenuItem>
-                            <DropdownMenuItem 
-                              onClick={() => handleDelete(emp.id)}
-                              className="text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4 mr-2" />
-                              Delete
+                            {emp.isActive ? (
+                              <DropdownMenuItem 
+                                onClick={() => handleActivateDeactivate(emp.id, false)}
+                                className="text-warning"
+                              >
+                                <XCircle className="h-4 w-4 mr-2" />
+                                Deactivate
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem 
+                                onClick={() => handleActivateDeactivate(emp.id, true)}
+                                className="text-success"
+                              >
+                                <CheckCircle className="h-4 w-4 mr-2" />
+                                Activate
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem onClick={() => handleOpenRoleChange(emp)}>
+                              <UserPlus className="h-4 w-4 mr-2" />
+                              Change Role
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
